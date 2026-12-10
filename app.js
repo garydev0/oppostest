@@ -3,16 +3,14 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChang
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, addDoc, getDocs, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const CEO_EMAIL = "gerardlopezgarcia1@gmail.com";
-const EXAM_QUESTIONS_COUNT = 30;
 const EXAM_DURATION_SECONDS = 35 * 60;
 const MAX_LIVES = 5;
 
 // ==========================================
-// 1. MOTOR D'EMOJIS ESTABLE (SENSE OBSERVADORS = ZERO PARPALLEIG)
+// 1. MOTOR D'EMOJIS ESTABLE
 // ==========================================
 const IS_APPLE_NATIVE = /Mac|iPod|iPhone|iPad/.test(navigator.platform) || (/Mac|iPhone|iPad|iPod/.test(navigator.userAgent) && !window.MSStream);
 
-// Llista exacta d'icones que porten el sufix -fe0f al paquet oficial d'Apple
 const FE0F_SET = new Set([
     '2764', '23f1', '2699', '2620', '1f6e1', '1f396', '2694',
     '267b', '26a0', '270f', '1f5d1', '1f441', '2601', '25b6',
@@ -22,7 +20,7 @@ const FE0F_SET = new Set([
 function refreshEmojis(root = document.body) {
     if (IS_APPLE_NATIVE || !window.twemoji || !root) return;
     const targets = root === document.body
-        ? document.querySelectorAll('.duo-sidebar, .duo-topbar, #view-learn, #view-temari, #view-simulacre-hub, #view-errors-hub, #view-ranking, #view-profile, #view-quiz, #view-results, #ios-reward-overlay, #modal-overlay, #toast-container')
+        ? document.querySelectorAll('.duo-sidebar, .duo-topbar, #view-learn, #view-temari, #view-simulacre-hub, #view-ranking, #view-profile, #view-quiz, #view-results, #ios-reward-overlay, #modal-overlay, #toast-container')
         : [root];
 
     targets.forEach(el => {
@@ -147,11 +145,11 @@ const MEDALS = [
     { id: 'first_test', icon: '🎯', name: 'Debutant', desc: 'Completa el teu 1r test', check: (s) => (s.seenQuestions?.length || 0) >= 5 },
     { id: 'perfect_10', icon: '🏆', name: 'Impecable', desc: 'Aconsegueix un 10/10 en un test', check: (s) => s.medals?.includes('perfect_10') },
     { id: 'sim_pass', icon: '⏱️', name: 'Apte Oficial', desc: 'Aprova un Simulacre Oficial (≥5)', check: (s) => (s.simulacreHistory || []).some(h => Number(h.grade) >= 5) },
-    { id: 'streak_3', icon: '🔥', name: 'Constant', desc: 'Aconsegueix 3 dies de ratxa', check: (s) => (s.dailyStreak || 0) >= 3 },
-    { id: 'streak_7', icon: '⚡', name: 'Imparable', desc: 'Aconsegueix 7 dies de ratxa', check: (s) => (s.dailyStreak || 0) >= 7 },
-    { id: 'seen_100', icon: '📘', name: 'Estudiant', desc: '100 preguntes úniques vistes', check: (s) => (s.seenQuestions?.length || 0) >= 100 },
-    { id: 'seen_500', icon: '🧠', name: 'Veterà ISPC', desc: '500 preguntes úniques vistes', check: (s) => (s.seenQuestions?.length || 0) >= 500 },
-    { id: 'topics_10', icon: '👑', name: 'Dominador', desc: '10 temes aprovats amb nota ≥ 5', check: (s) => Object.values(s.topicScores || {}).filter(v => v >= 5).length >= 10 }
+    { id: 'streak_3', icon: '🔥', name: 'Constant', desc: '3 dies seguits fent test', check: (s) => (s.dailyStreak || 0) >= 3 },
+    { id: 'streak_7', icon: '⚡', name: 'Imparable', desc: '7 dies seguits fent test', check: (s) => (s.dailyStreak || 0) >= 7 },
+    { id: 'seen_100', icon: '📘', name: 'Estudiant', desc: '100 preguntes vistes', check: (s) => (s.seenQuestions?.length || 0) >= 100 },
+    { id: 'seen_500', icon: '🧠', name: 'Veterà ISPC', desc: '500 preguntes vistes', check: (s) => (s.seenQuestions?.length || 0) >= 500 },
+    { id: 'topics_10', icon: '👑', name: 'Dominador', desc: '10 temes aprovats (≥5)', check: (s) => Object.values(s.topicScores || {}).filter(v => v >= 5).length >= 10 }
 ];
 
 const questionCache = {};
@@ -172,12 +170,7 @@ let userStats = JSON.parse(localStorage.getItem('oppostest_pro_stats')) || {
     soundEnabled: true,
     dailyStreak: 0,
     lastStudyDate: null,
-    lastWelcomePopupDate: null,
-    todayDate: null,
-    todayQuestionsCount: 0,
-    todayErrorsFixed: 0,
-    todayHighGradeDone: 0,
-    todayChestClaimed: false,
+    studyDays: [],
     bestStreak: 0,
     medals: [],
     seenQuestions: [],
@@ -187,7 +180,6 @@ let userStats = JSON.parse(localStorage.getItem('oppostest_pro_stats')) || {
     topicScores: {},
     freeProTrialsUsed: 0,
     unlockedExams: 0,
-    redeemedFriend: false,
     banned: false
 };
 
@@ -195,7 +187,7 @@ if (typeof userStats.lives !== 'number') userStats.lives = MAX_LIVES;
 if (typeof userStats.shields !== 'number') userStats.shields = 1;
 if (typeof userStats.soundEnabled !== 'boolean') userStats.soundEnabled = true;
 if (userStats.avatar === '👮‍♂️' || userStats.avatar === '👮‍♀️') userStats.avatar = '👮';
-['medals', 'seenQuestions', 'failedQuestions', 'savedQuestions', 'simulacreHistory'].forEach(k => {
+['medals', 'seenQuestions', 'failedQuestions', 'savedQuestions', 'simulacreHistory', 'studyDays'].forEach(k => {
     if (!Array.isArray(userStats[k])) userStats[k] = [];
 });
 
@@ -292,66 +284,62 @@ function checkAchievements(justGotPerfect = false) {
         userStats.xp += 50;
         setTimeout(() => {
             triggerIosRewardPopup({
-                badge: 'NOVA MEDALLA DESBLOQUEJADA',
+                badge: 'NOVA MEDALLA',
                 icon: newlyUnlocked.icon,
                 title: newlyUnlocked.name,
                 rollingTarget: 50,
-                html: `Has desbloquejat la insígnia: <b>${newlyUnlocked.desc}</b>`,
+                html: `<b>${newlyUnlocked.desc}</b>`,
                 primaryText: 'Genial!'
             });
         }, 450);
     }
 }
 
+function getCurrentWeekDayStrings() {
+    const now = new Date();
+    const mondayOffset = (now.getDay() + 6) % 7;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - mondayOffset);
+
+    return Array.from({ length: 7 }, (_, idx) => {
+        const d = new Date(monday);
+        d.setDate(monday.getDate() + idx);
+        return d.toISOString().split('T')[0];
+    });
+}
+
 function showDailyStreakPopup() {
     const days = ['Dl', 'Dt', 'Dc', 'Dj', 'Dv', 'Ds', 'Dg'];
-    const todayIdx = (new Date().getDay() + 6) % 7;
-    const dotsHtml = days.map((d, i) => `<div class="day-dot ${i <= todayIdx ? 'active' : ''}">${i === todayIdx ? '🔥' : d}</div>`).join('');
+    const weekDates = getCurrentWeekDayStrings();
+    const studySet = new Set(userStats.studyDays || []);
+    if (userStats.lastStudyDate) studySet.add(userStats.lastStudyDate);
+
+    const streakCount = userStats.dailyStreak || 0;
+    const dotsHtml = days.map((d, i) => {
+        const didTestThatDay = studySet.has(weekDates[i]);
+        return `<div class="day-dot ${didTestThatDay ? 'active' : 'inactive-gray'}">${didTestThatDay ? '🔥' : d}</div>`;
+    }).join('');
 
     triggerIosRewardPopup({
         badge: 'RATXA DIÀRIA',
         icon: '🔥',
-        title: `${userStats.dailyStreak || 1} dies seguits!`,
-        rollingTarget: userStats.dailyStreak || 1,
+        title: `${streakCount} ${streakCount === 1 ? 'dia seguit' : 'dies seguits'}`,
+        rollingTarget: streakCount,
         rollingPrefix: '',
-        rollingSuffix: ' dies 🔥',
-        html: `Completa les 3 missions d'avui per obrir el cofre.<div class="week-days-row">${dotsHtml}</div>`,
-        primaryText: 'Entrenar ara'
-    });
-}
-
-function claimDailyChest() {
-    checkResetTodayCounters();
-    if (userStats.todayChestClaimed) return showToast('Ja has obert el cofre d\'avui!', 'info');
-
-    const m1Done = (userStats.todayQuestionsCount || 0) >= 25;
-    const m2Done = (userStats.todayErrorsFixed || 0) >= 3;
-    const m3Done = (userStats.todayHighGradeDone || 0) >= 1;
-    if (!m1Done || !m2Done || !m3Done) return showToast('Completa les 3 missions d\'avui!', 'info');
-
-    userStats.todayChestClaimed = true;
-    userStats.xp += 100;
-    userStats.shields = (userStats.shields || 0) + 1;
-    userStats.lives = MAX_LIVES;
-    saveStats();
-
-    triggerIosRewardPopup({
-        badge: 'COFRE DIARI OBERT',
-        icon: '🎁',
-        title: 'Missions Completades!',
-        rollingTarget: 100,
-        html: 'Has guanyat <b>+1 Escut de Ratxa 🛡️</b> i hem recarregat les teves <b>5 vides ❤️</b>.',
-        primaryText: 'Genial!'
+        rollingSuffix: streakCount === 1 ? ' dia 🔥' : ' dies 🔥',
+        html: `Completa 1 test cada dia per mantenir-la. Els dies sense test surten en gris.<div class="week-days-row">${dotsHtml}</div>`,
+        primaryText: 'Entrenar ara',
+        onPrimary: () => startRecommendedTopic()
     });
 }
 
 function openLivesModal() {
     if (isUserPro()) {
         return triggerIosRewardPopup({
-            badge: 'OPPOSTEST PRO',
+            badge: 'MOSSOS PRO',
             icon: '💎',
-            title: 'Vides Infinites Actives',
-            html: 'Tens el mode PRO actiu: pots entrenar sense límit d\'errors.',
+            title: 'Vides Infinites',
+            html: 'Entrena sense límit d\'errors.',
             primaryText: 'Continuar'
         });
     }
@@ -360,18 +348,18 @@ function openLivesModal() {
     triggerIosRewardPopup({
         badge: `${userStats.lives} / ${MAX_LIVES} VIDES`,
         icon: userStats.lives === 0 ? '💔' : '❤️',
-        title: userStats.lives === 0 ? 'T\'has quedat sense vides!' : `Tens ${userStats.lives} vides`,
+        title: userStats.lives === 0 ? 'Sense vides' : `Tens ${userStats.lives} vides`,
         html: errCount > 0
-            ? `Cada pregunta que encertis a <b>Repàs</b> et retorna <b>+1 vida ❤️</b> gratis.`
-            : `Si et quedes a 0 vides, pots recarregar-les gratis repassant errors o activar PRO.`,
-        primaryText: errCount > 0 ? '🧠 Recuperar a Repàs' : '💎 Vides Infinites PRO',
+            ? `Cada encert en un test d'errors et retorna <b>+1 vida ❤️</b>.`
+            : `Si et quedes a 0 vides, pots activar Mossos Pro o practicar temes.`,
+        primaryText: errCount > 0 ? '🧠 Repassar errors' : '💎 Mossos Pro',
         secondaryText: 'Tancar',
-        onPrimary: () => errCount > 0 ? switchTab('errors') : openProModal()
+        onPrimary: () => errCount > 0 ? launchErrorsQuiz() : openProModal()
     });
 }
 
 // ==========================================
-// 5. SISTEMA DE REPTES PER ENLLAÇ (⚔️ REPTAR AMIC)
+// 5. SISTEMA DE REPTES PER ENLLAÇ
 // ==========================================
 function shareDuelChallenge() {
     const payload = {
@@ -385,10 +373,10 @@ function shareDuelChallenge() {
 
     if (navigator.clipboard) navigator.clipboard.writeText(url);
     triggerIosRewardPopup({
-        badge: 'REPTE 1 VS 1 CREAT',
+        badge: 'REPTE 1 VS 1',
         icon: '⚔️',
-        title: 'Enllaç de Repte Copiat!',
-        html: `Envia l'enllaç per WhatsApp a un company per veure si pot superar el teu <b>${payload.g}</b> (${payload.s}s/preg).`,
+        title: 'Enllaç Copiat!',
+        html: `Envia'l per superar el teu <b>${payload.g}</b> (${payload.s}s/preg).`,
         primaryText: 'Entesos!'
     });
 }
@@ -403,10 +391,10 @@ function checkIncomingDuelChallenge() {
         window.history.replaceState({}, document.title, window.location.pathname);
 
         triggerIosRewardPopup({
-            badge: 'DESAFIAMENT D\'OPOSITOR',
+            badge: 'DESAFIAMENT',
             icon: '⚔️',
             title: `${data.n} et repta!`,
-            html: `Ha aconseguit una nota de <b>${data.g}</b> a una velocitat de <b>${data.s}s / preg.</b> al Tema ${(data.c || 'A1').toUpperCase()}. Pots superar-lo?`,
+            html: `Nota: <b>${data.g}</b> · Velocitat: <b>${data.s}s / preg.</b> · Tema ${(data.c || 'A1').toUpperCase()}.`,
             primaryText: '🔥 Acceptar Repte',
             secondaryText: 'Més tard',
             onPrimary: async () => {
@@ -423,7 +411,7 @@ function checkIncomingDuelChallenge() {
 }
 
 // ==========================================
-// 6. ALGORITME DE PREGUNTES NO VISTES I RANGS
+// 6. SELECCIÓ DE PREGUNTES I RANGS
 // ==========================================
 function getQuestionKey(q) {
     return (q.question || '').trim().slice(0, 90);
@@ -487,18 +475,9 @@ function hideSplashLoader() {
         splash.style.opacity = '0';
         setTimeout(() => {
             splash.classList.add('hidden');
-            if (!checkIncomingDuelChallenge()) checkWelcomeDailyPopup();
-        }, 300);
-    }, 150);
-}
-
-function checkWelcomeDailyPopup() {
-    const today = getTodayStr();
-    if (userStats.lastWelcomePopupDate !== today) {
-        userStats.lastWelcomePopupDate = today;
-        saveStats();
-        setTimeout(() => showDailyStreakPopup(), 350);
-    }
+            checkIncomingDuelChallenge();
+        }, 260);
+    }, 140);
 }
 
 function showToast(message, type = 'info') {
@@ -544,7 +523,7 @@ function showModal({ icon = '💡', title, text, html = null, showInput = false,
 }
 
 // ==========================================
-// 8. INICIALITZACIÓ I NOTÍCIES 3CATINFO (SENSE ERRORS CORS EN CONSOLA)
+// 8. INICIALITZACIÓ I NOTÍCIES 3CATINFO
 // ==========================================
 document.addEventListener('DOMContentLoaded', async () => {
     updateSplashProgress(20, 'Preparant tauler...');
@@ -608,7 +587,6 @@ async function load3CatInfoNews() {
 
     if (!items || items.length === 0) {
         items = [
-            { title: "El president d'Adif dimiteix hores després del nomenament de Cuerpo al capdavant de Transports", link: "https://www.3cat.cat/3catinfo/el-president-dadif-dimiteix-hores-despres-del-nomenament-de-cuerpo-al-capdavant-de-transports/noticia/3437955/", time: "Avui" },
             { title: "El Departament d'Interior reforça el desplegament operatiu dels Mossos d'Esquadra a Catalunya", link: "https://www.3cat.cat/3catinfo/societat/", time: "Avui" },
             { title: "El Parlament de Catalunya debat les noves mesures institucionals de la legislatura", link: "https://www.3cat.cat/3catinfo/politica/", time: "Avui" },
             { title: "La Unió Europea aprova el nou marc regulador de seguretat i cooperació policial", link: "https://www.3cat.cat/3catinfo/mon/", time: "Avui" }
@@ -643,19 +621,7 @@ function scrollNewsCarousel(direction) {
 // ==========================================
 // 9. TAULER D'INICI, TEMARI I NAVEGACIÓ
 // ==========================================
-function checkResetTodayCounters() {
-    const today = getTodayStr();
-    if (userStats.todayDate !== today) {
-        userStats.todayDate = today;
-        userStats.todayQuestionsCount = 0;
-        userStats.todayErrorsFixed = 0;
-        userStats.todayHighGradeDone = 0;
-        userStats.todayChestClaimed = false;
-    }
-}
-
 function updateHomeDashboard() {
-    checkResetTodayCounters();
     const scores = userStats.topicScores || {};
     let chosenCode = ALL_FILES.find(c => scores[c] === undefined) || ALL_FILES[0];
     if (Object.keys(scores).length === ALL_FILES.length) {
@@ -675,36 +641,13 @@ function updateHomeDashboard() {
     document.getElementById('home-topic-pct').textContent = `${pctSeen}%`;
     document.getElementById('home-topic-title').textContent = TOPIC_NAMES[chosenCode] || `Tema ${chosenCode.toUpperCase()}`;
     document.getElementById('home-topic-sub').textContent = scores[chosenCode] !== undefined
-        ? `Nota: ${scores[chosenCode].toFixed(1)} · ${seenInTopic}/${topicQs.length} vistes`
+        ? `Nota: ${scores[chosenCode].toFixed(1)}`
         : `${seenInTopic}/${topicQs.length} vistes`;
 
     const rInfo = calculatePoliceRank(userStats.xp || 0);
     document.getElementById('home-rank-pill').textContent = `${rInfo.icon} ${rInfo.name}`;
-    document.getElementById('home-shield-pill').textContent = `🛡️ ${userStats.shields || 0} escuts`;
+    document.getElementById('home-shield-pill').textContent = `🛡️ ${userStats.shields || 0}`;
 
-    const qDone = Math.min(25, userStats.todayQuestionsCount || 0);
-    const eDone = Math.min(3, userStats.todayErrorsFixed || 0);
-    const gDone = Math.min(1, userStats.todayHighGradeDone || 0);
-
-    document.getElementById('m1-text').textContent = `${qDone}/25`;
-    document.getElementById('m1-bar').style.width = `${(qDone / 25) * 100}%`;
-    document.getElementById('m2-text').textContent = `${eDone}/3`;
-    document.getElementById('m2-bar').style.width = `${(eDone / 3) * 100}%`;
-    document.getElementById('m3-text').textContent = `${gDone}/1`;
-    document.getElementById('m3-bar').style.width = `${gDone * 100}%`;
-
-    const chestBtn = document.getElementById('btn-claim-chest');
-    const chestTxt = document.getElementById('chest-btn-text');
-    if (userStats.todayChestClaimed) {
-        chestBtn.classList.remove('ready');
-        chestTxt.textContent = 'Obert ✓';
-    } else if (qDone >= 25 && eDone >= 3 && gDone >= 1) {
-        chestBtn.classList.add('ready');
-        chestTxt.textContent = 'Obrir!';
-    } else {
-        chestBtn.classList.remove('ready');
-        chestTxt.textContent = 'Cofre';
-    }
     refreshEmojis(document.querySelector('.duo-path-card'));
 }
 
@@ -741,7 +684,7 @@ function renderTopicNodes() {
             btn.innerHTML = `
                 <div class="tc-top">
                     <span class="tc-badge">${code.toUpperCase()}</span>
-                    <span class="tc-grade">${lastScore !== undefined ? `Nota: ${lastScore.toFixed(1)}` : 'Pendent'}</span>
+                    <span class="tc-grade">${lastScore !== undefined ? `${lastScore.toFixed(1)}` : '—'}</span>
                 </div>
                 <div class="tc-title">${TOPIC_NAMES[code] || `Tema ${code.toUpperCase()}`}</div>
                 <div class="tc-progress-row">
@@ -756,7 +699,7 @@ function renderTopicNodes() {
 }
 
 function openView(viewId, activeTabId) {
-    ['view-learn', 'view-temari', 'view-simulacre-hub', 'view-errors-hub', 'view-ranking', 'view-profile', 'view-ceo', 'view-quiz', 'view-results']
+    ['view-learn', 'view-temari', 'view-simulacre-hub', 'view-ranking', 'view-profile', 'view-ceo', 'view-quiz', 'view-results']
         .forEach(id => document.getElementById(id)?.classList.add('hidden'));
 
     const targetView = document.getElementById(viewId);
@@ -772,17 +715,13 @@ function openView(viewId, activeTabId) {
 }
 
 function returnAfterResults() {
-    const tabMap = { 'tab-temari': 'temari', 'tab-simulacre': 'simulacre', 'tab-errors': 'errors' };
+    const tabMap = { 'tab-temari': 'temari', 'tab-simulacre': 'simulacre' };
     switchTab(tabMap[quizState.originTab] || 'learn');
 }
 
 function isUserPro() {
     if (currentUser?.email.toLowerCase() === CEO_EMAIL.toLowerCase()) return true;
-    return userStats.unlockedExams === true || (typeof userStats.unlockedExams === 'number' && userStats.unlockedExams >= 3);
-}
-
-function getInvitesCount(unlockedVal) {
-    return (typeof unlockedVal === 'number' && unlockedVal < 900) ? unlockedVal : 0;
+    return userStats.unlockedExams === true || (typeof userStats.unlockedExams === 'number' && userStats.unlockedExams >= 900);
 }
 
 function getTodayStr() { return new Date().toISOString().split('T')[0]; }
@@ -795,13 +734,23 @@ function getYesterdayStr() {
 function recordDailyStudy() {
     const today = getTodayStr();
     const yesterday = getYesterdayStr();
+
+    if (!Array.isArray(userStats.studyDays)) userStats.studyDays = [];
+    if (!userStats.studyDays.includes(today)) {
+        userStats.studyDays.push(today);
+        if (userStats.studyDays.length > 90) {
+            userStats.studyDays = userStats.studyDays.slice(-90);
+        }
+    }
+
     if (userStats.lastStudyDate === today) return;
 
     if (userStats.lastStudyDate === yesterday) {
         userStats.dailyStreak = (userStats.dailyStreak || 0) + 1;
     } else if ((userStats.dailyStreak || 0) > 0 && (userStats.shields || 0) > 0) {
         userStats.shields--;
-        showToast('🛡️ Escut utilitzat! Has salvat la teva ratxa diària.', 'success');
+        userStats.dailyStreak = (userStats.dailyStreak || 0) + 1;
+        showToast('🛡️ Escut utilitzat! Ratxa mantinguda.', 'success');
     } else {
         userStats.dailyStreak = 1;
     }
@@ -815,7 +764,6 @@ function updateStatsUI() {
     document.getElementById('ui-lives').textContent = isUserPro() ? '∞' : userStats.lives;
     document.getElementById('btn-sound-toggle').textContent = userStats.soundEnabled ? '🔔' : '🔕';
 
-    document.getElementById('sidebar-error-count').textContent = (userStats.failedQuestions || []).length;
     document.getElementById('ui-user-avatar').textContent = userStats.avatar || '👮';
     document.getElementById('ui-user-name').textContent = userStats.displayName || 'Convidat';
 
@@ -826,7 +774,7 @@ function updateStatsUI() {
         proBadge.classList.add('is-pro');
         proSideBtn.classList.add('hidden');
     } else {
-        proBadge.textContent = `GRATIS (${getInvitesCount(userStats.unlockedExams)}/3)`;
+        proBadge.textContent = 'GRATIS';
         proBadge.classList.remove('is-pro');
         proSideBtn.classList.remove('hidden');
     }
@@ -853,18 +801,13 @@ async function saveStats() {
                 medals: userStats.medals || [],
                 dailyStreak: userStats.dailyStreak,
                 lastStudyDate: userStats.lastStudyDate,
-                todayDate: userStats.todayDate,
-                todayQuestionsCount: userStats.todayQuestionsCount || 0,
-                todayErrorsFixed: userStats.todayErrorsFixed || 0,
-                todayHighGradeDone: userStats.todayHighGradeDone || 0,
-                todayChestClaimed: userStats.todayChestClaimed || false,
+                studyDays: (userStats.studyDays || []).slice(-90),
                 bestStreak: userStats.bestStreak,
                 seenQuestions: (userStats.seenQuestions || []).slice(-1500),
                 failedQuestions: userStats.failedQuestions || [],
                 savedQuestions: userStats.savedQuestions || [],
                 simulacreHistory: userStats.simulacreHistory || [],
                 topicScores: userStats.topicScores || {},
-                unlockedExams: userStats.unlockedExams,
                 updatedAt: Date.now()
             }, { merge: true });
         } catch (e) {}
@@ -985,11 +928,9 @@ function initFirebaseListeners() {
         const authBtn = document.getElementById('btn-auth-trigger');
         const ceoTab = document.getElementById('tab-ceo');
         const ceoTopBtn = document.getElementById('ui-ceo-top-btn');
-        const refInput = document.getElementById('my-ref-code');
 
         if (user) {
             authBtn.textContent = "Sortir";
-            refInput.value = user.uid;
 
             const isCeo = user.email.toLowerCase() === CEO_EMAIL.toLowerCase();
             ceoTab.classList.toggle('hidden', !isCeo);
@@ -1015,6 +956,11 @@ function initFirebaseListeners() {
                 userStats.shields = data.shields ?? userStats.shields;
                 userStats.dailyStreak = Math.max(userStats.dailyStreak, data.dailyStreak || 0);
                 userStats.lastStudyDate = data.lastStudyDate || userStats.lastStudyDate;
+                userStats.studyDays = Array.from(new Set([
+                    ...(userStats.studyDays || []),
+                    ...(data.studyDays || []),
+                    ...(data.lastStudyDate ? [data.lastStudyDate] : [])
+                ]));
                 userStats.bestStreak = Math.max(userStats.bestStreak, data.bestStreak || 0);
                 userStats.medals = Array.from(new Set([...(userStats.medals || []), ...(data.medals || [])]));
                 userStats.seenQuestions = Array.from(new Set([...(userStats.seenQuestions || []), ...(data.seenQuestions || [])]));
@@ -1034,7 +980,6 @@ function initFirebaseListeners() {
         } else {
             document.getElementById('ban-screen').classList.add('hidden');
             authBtn.textContent = "👤 Entrar";
-            refInput.value = "Inicia sessió";
             ceoTab.classList.add('hidden');
             ceoTopBtn.classList.add('hidden');
             updateStatsUI();
@@ -1054,7 +999,7 @@ async function handleAuthClick() {
         showModal({
             icon: '👋',
             title: 'Tancar sessió?',
-            text: 'El teu progrés està guardat al núvol.',
+            text: 'El teu progrés està guardat.',
             confirmText: 'Sortir',
             onConfirm: async () => {
                 await signOut(auth);
@@ -1075,58 +1020,20 @@ async function handleAuthClick() {
 function openProModal() {
     if (isUserPro()) {
         return triggerIosRewardPopup({
-            badge: 'SUBSCRIPCIÓ ACTIVA',
+            badge: 'MOSSOS PRO',
             icon: '💎',
-            title: 'Ets Usuari PRO!',
-            html: 'Tens Vides Infinites, Simulacres il·limitats i Top Fallades.',
+            title: 'Mode PRO Actiu',
+            html: 'Tens vides infinites i accés complet.',
             primaryText: 'Genial!'
         });
     }
     triggerIosRewardPopup({
-        badge: 'OPPOSTEST PRO',
+        badge: 'MOSSOS PRO',
         icon: '💎',
-        title: 'Desbloqueja PRO Gratis',
-        html: 'Convida <b>3 amics</b> a la pestanya Lliga i aconsegueix <b>Vides Infinites</b> i Simulacres il·limitats.',
-        primaryText: 'Convidar Amics',
-        secondaryText: 'Tancar',
-        onPrimary: () => switchTab('ranking')
+        title: 'Mossos Pro',
+        html: 'Pla gratuït actiu. Pots provar el simulacre o entrenar per temes.',
+        primaryText: 'Entesos'
     });
-}
-
-function copyReferralLink() {
-    if (!currentUser) return showToast('Inicia sessió primer!', 'error');
-    navigator.clipboard.writeText(currentUser.uid);
-    showToast('Codi copiat!', 'success');
-}
-
-async function redeemFriendCode() {
-    if (!currentUser) return showToast('Inicia sessió primer!', 'error');
-    if (userStats.redeemedFriend) return showToast('Ja has validat un codi abans.', 'error');
-    const friendUid = document.getElementById('friend-code-input').value.trim();
-    if (!friendUid || friendUid === currentUser.uid) return showToast('Codi no vàlid.', 'error');
-
-    try {
-        const friendRef = doc(db, "users", friendUid);
-        const snap = await getDoc(friendRef);
-        if (!snap.exists()) return showToast('Codi inexistent.', 'error');
-        const friendData = snap.data();
-        const currentCount = typeof friendData.unlockedExams === 'number' ? friendData.unlockedExams : (friendData.unlockedExams === true ? 3 : 0);
-        await updateDoc(friendRef, { unlockedExams: currentCount + 1 });
-
-        userStats.redeemedFriend = true;
-        userStats.xp += 50;
-        await saveStats();
-        triggerIosRewardPopup({
-            badge: 'CODI VALIDAT',
-            icon: '🎉',
-            title: 'Amic vinculat!',
-            rollingTarget: 50,
-            html: 'El teu company suma +1 invitació PRO.',
-            primaryText: 'Continuar'
-        });
-    } catch (e) {
-        showToast('Error validant.', 'error');
-    }
 }
 
 // ==========================================
@@ -1203,8 +1110,8 @@ function checkProAccessOrTrial(callback) {
     if ((userStats.freeProTrialsUsed || 0) < 1) {
         showModal({
             icon: '🎁',
-            title: 'Prova Gratuïta PRO',
-            text: 'Tens 1 partida de prova gratuïta disponible.',
+            title: 'Prova Gratuïta',
+            text: 'Tens 1 simulacre de prova disponible.',
             confirmText: 'Començar',
             onConfirm: () => {
                 userStats.freeProTrialsUsed = 1;
@@ -1301,29 +1208,9 @@ function openCustomTestModal() {
     });
 }
 
-function renderErrorsHub() {
-    const errCount = (userStats.failedQuestions || []).length;
-    const savedCount = (userStats.savedQuestions || []).length;
-
-    document.getElementById('errors-hub-title').textContent = `${errCount} Errors`;
-    const errBtn = document.getElementById('btn-start-errors-now');
-    errBtn.disabled = errCount === 0;
-    errBtn.textContent = errCount === 0 ? 'Net!' : 'Repassar';
-
-    document.getElementById('saved-hub-title').textContent = `${savedCount} Guardades`;
-    const savBtn = document.getElementById('btn-start-saved-now');
-    savBtn.disabled = savedCount === 0;
-    savBtn.textContent = savedCount === 0 ? 'Buit' : 'Repassar';
-}
-
 function launchErrorsQuiz() {
-    if (!userStats.failedQuestions.length) return;
-    initQuiz('errors', '🧠 REPÀS', shuffle(userStats.failedQuestions), 0, null, 'tab-errors');
-}
-
-function launchSavedQuiz() {
-    if (!userStats.savedQuestions.length) return;
-    initQuiz('study', '⭐ GUARDADES', shuffle(userStats.savedQuestions), 0, null, 'tab-errors');
+    if (!userStats.failedQuestions?.length) return showToast('No tens errors pendents.', 'info');
+    initQuiz('errors', '🧠 ERRORS', shuffle(userStats.failedQuestions), 0, null, 'tab-learn');
 }
 
 async function startTopic(code, originTab = 'tab-temari') {
@@ -1365,7 +1252,7 @@ function startCommunityFailures() {
 }
 
 // ==========================================
-// 12. MOTOR DEL TEST, REPETICIÓ D'ERRORS (2 ENCERTS) I VELOCÍMETRE
+// 12. MOTOR DEL TEST
 // ==========================================
 function initQuiz(mode, title, questions, timerSeconds = 0, topicCode = null, originTab = 'tab-learn', activeDuel = null) {
     clearInterval(quizState.timerInterval);
@@ -1532,13 +1419,13 @@ function addXpAndCheckRankUp(amount) {
     if (newRankObj.name !== oldRank) {
         setTimeout(() => {
             triggerIosRewardPopup({
-                badge: 'ASCENS DE RANG',
+                badge: 'NOU RANG',
                 icon: newRankObj.icon,
-                title: `Nou Rang: ${newRankObj.name}!`,
+                title: `${newRankObj.name}`,
                 rollingTarget: userStats.xp,
                 rollingPrefix: '',
                 rollingSuffix: ' XP',
-                html: 'Has pujat de divisió policial gràcies al teu entrenament.',
+                html: 'Has pujat de divisió.',
                 primaryText: 'Continuar'
             });
         }, 400);
@@ -1564,14 +1451,12 @@ async function selectAnswer(selected, btn) {
         return;
     }
 
-    checkResetTodayCounters();
     markQuestionAsSeen(q);
-    userStats.todayQuestionsCount = (userStats.todayQuestionsCount || 0) + 1;
 
     const isCorrect = selected.trim() === q.correctAnswer.trim();
     quizState.userAnswers.push({ question: q, selected, isCorrect });
 
-    let feedbackHeadline = isCorrect ? '✅ Correcte! (+10 XP)' : '❌ Incorrecte';
+    let feedbackHeadline = isCorrect ? '✅ Correcte (+10 XP)' : '❌ Incorrecte';
 
     if (isCorrect) {
         playIosSound('correct');
@@ -1587,15 +1472,14 @@ async function selectAnswer(selected, btn) {
             const left = (targetErr?.fixesNeeded ?? 2) - 1;
             if (left <= 0) {
                 userStats.failedQuestions = userStats.failedQuestions.filter(item => item.question !== q.question);
-                feedbackHeadline = '✅ Error superat i eliminat! (2/2)';
+                feedbackHeadline = '✅ Netejada (2/2)';
             } else {
                 if (targetErr) targetErr.fixesNeeded = left;
-                feedbackHeadline = '✅ Correcte! (1/2 encerts per netejar-la)';
+                feedbackHeadline = '✅ Correcte (1/2)';
             }
-            userStats.todayErrorsFixed = (userStats.todayErrorsFixed || 0) + 1;
             if (!isUserPro() && userStats.lives < MAX_LIVES) {
                 userStats.lives++;
-                showToast('❤️ +1 Vida recuperada!', 'success');
+                showToast('❤️ +1 Vida', 'success');
             }
         }
     } else {
@@ -1694,8 +1578,6 @@ function nextQuestion() {
 
 function finishQuiz() {
     clearInterval(quizState.timerInterval);
-    recordDailyStudy();
-    checkResetTodayCounters();
 
     if (quizState.mode === 'simulacre') {
         quizState.correct = 0;
@@ -1710,7 +1592,6 @@ function finishQuiz() {
                 quizState.userAnswers.push({ question: q, selected: null, isCorrect: false });
             } else {
                 markQuestionAsSeen(q);
-                userStats.todayQuestionsCount = (userStats.todayQuestionsCount || 0) + 1;
                 const isOk = chosen.trim() === q.correctAnswer.trim();
                 if (isOk) {
                     quizState.correct++;
@@ -1734,7 +1615,10 @@ function finishQuiz() {
     const avgSpeed = (elapsedSec / answeredTotal).toFixed(1);
     quizState.lastAvgSpeed = avgSpeed;
 
-    if (gradeNum >= 8 && total >= 5) userStats.todayHighGradeDone = 1;
+    // La racha diaria només es manté o s'actualitza quan es completa un test
+    if (total > 0) {
+        recordDailyStudy();
+    }
 
     if (quizState.topicCode) {
         userStats.topicScores = userStats.topicScores || {};
@@ -1756,16 +1640,6 @@ function finishQuiz() {
     const isPerfect = quizState.mode !== 'survival' && total >= 5 && quizState.wrong === 0 && quizState.blank === 0;
     if (isPerfect) {
         addXpAndCheckRankUp(30);
-        setTimeout(() => {
-            triggerIosRewardPopup({
-                badge: 'INTERVENCIÓ IMPECABLE',
-                icon: '🏆',
-                title: 'Test Perfecte (10/10)!',
-                rollingTarget: 30,
-                html: `Velocitat mitjana: <b>${avgSpeed}s / pregunta</b>. Bonificació extra!`,
-                primaryText: 'Continuar'
-            });
-        }, 250);
     }
 
     checkAchievements(isPerfect);
@@ -1785,8 +1659,8 @@ function finishQuiz() {
         const won = gradeNum > targetG || (gradeNum === targetG && parseFloat(avgSpeed) < parseFloat(quizState.activeDuel.s));
         duelBanner.className = `zone-divider ${won ? 'zone-up' : 'zone-down'} mb-2`;
         duelBanner.textContent = won
-            ? `🏆 HAS GUANYAT EL REPTE CONTRA ${quizState.activeDuel.n.toUpperCase()} (${quizState.activeDuel.g})!`
-            : `⚔️ ${quizState.activeDuel.n.toUpperCase()} HA GUANYAT EL REPTE AMB UN ${quizState.activeDuel.g}`;
+            ? `🏆 HAS GUANYAT CONTRA ${quizState.activeDuel.n.toUpperCase()} (${quizState.activeDuel.g})`
+            : `⚔️ ${quizState.activeDuel.n.toUpperCase()} HA GUANYAT (${quizState.activeDuel.g})`;
         duelBanner.classList.remove('hidden');
     } else {
         duelBanner.classList.add('hidden');
@@ -1885,7 +1759,7 @@ async function loadRanking() {
             row.onclick = () => openPublicProfile(d.id);
 
             const medal = pos === 1 ? '🥇' : pos === 2 ? '🥈' : pos === 3 ? '🥉' : `#${pos}`;
-            const isPro = u.unlockedExams === true || u.unlockedExams >= 3;
+            const isPro = u.unlockedExams === true || u.unlockedExams >= 900;
             const uRank = calculatePoliceRank(u.xp || 0);
             const cleanAvatar = (u.avatar === '👮‍♂️' || u.avatar === '👮‍♀️') ? '👮' : (u.avatar || '👮');
 
@@ -1898,13 +1772,13 @@ async function loadRanking() {
             if (pos === 5) {
                 const upDiv = document.createElement('div');
                 upDiv.className = 'zone-divider zone-up';
-                upDiv.textContent = '🔼 ZONA D\'ASCENS SETMANAL (TOP 5)';
+                upDiv.textContent = '🔼 ASCENS (TOP 5)';
                 list.appendChild(upDiv);
             }
             if (totalDocs >= 10 && pos === totalDocs - 3) {
                 const downDiv = document.createElement('div');
                 downDiv.className = 'zone-divider zone-down';
-                downDiv.textContent = '🔽 ZONA DE DESCENS';
+                downDiv.textContent = '🔽 DESCENS';
                 list.appendChild(downDiv);
             }
             pos++;
@@ -1932,18 +1806,18 @@ function openPublicProfile(uid) {
         .join('');
 
     triggerIosRewardPopup({
-        badge: `${uRank.icon} DIVISIÓ ${uRank.name.toUpperCase()}`,
+        badge: `${uRank.icon} ${uRank.name.toUpperCase()}`,
         icon: cleanAvatar,
         title: u.displayName || 'Opositor',
         html: `
             <p class="muted-sm mb-2">${u.goal || 'Opositor Mossos d\'Esquadra'}</p>
             <div class="user-detail-grid">
                 <div class="u-stat-box"><small>Experiència</small><strong>⚡ ${u.xp || 0} XP</strong></div>
-                <div class="u-stat-box"><small>Ratxa Activa</small><strong>🔥 ${u.dailyStreak || 0} dies</strong></div>
+                <div class="u-stat-box"><small>Ratxa</small><strong>🔥 ${u.dailyStreak || 0} dies</strong></div>
                 <div class="u-stat-box"><small>Nota Mitjana</small><strong>📊 ${avg}</strong></div>
-                <div class="u-stat-box"><small>Temes Aprovats</small><strong>📚 ${passed} / 20</strong></div>
+                <div class="u-stat-box"><small>Aprovats</small><strong>📚 ${passed} / 20</strong></div>
             </div>
-            <div class="mt-2">${unlockedIcons || '<small class="muted-sm">Sense medalles encara</small>'}</div>
+            <div class="mt-2">${unlockedIcons || '<small class="muted-sm">Sense medalles</small>'}</div>
         `,
         primaryText: 'Tancar'
     });
@@ -2353,8 +2227,7 @@ function renderCeoUsersList(usersArray) {
     container.innerHTML = '';
 
     usersArray.forEach(u => {
-        const isPro = u.unlockedExams === true || u.unlockedExams >= 3;
-        const invites = getInvitesCount(u.unlockedExams);
+        const isPro = u.unlockedExams === true || u.unlockedExams >= 900;
         const isBanned = u.banned === true;
 
         const div = document.createElement('div');
@@ -2362,7 +2235,7 @@ function renderCeoUsersList(usersArray) {
         div.innerHTML = `
             <div>
                 <strong>${u.displayName || 'Usuario'}</strong> <small class="muted-sm">(${u.email || u.uid})</small><br>
-                <small>${u.xp || 0} XP · Racha: ${u.dailyStreak || 0}d · Invitados: <b>${invites}</b> · ${isPro ? 'PRO' : 'Gratis'} ${isBanned ? '· BANEADO' : ''}</small>
+                <small>${u.xp || 0} XP · Racha: ${u.dailyStreak || 0}d · ${isPro ? 'PRO' : 'Gratis'} ${isBanned ? '· BANEADO' : ''}</small>
             </div>
             <div class="row-btns">
                 <button class="btn-3d btn-blue btn-sm" onclick="ceoInspectUser('${u.uid}')">Detalles</button>
@@ -2378,8 +2251,7 @@ function ceoInspectUser(uid) {
     const u = allUsersCache.find(item => item.uid === uid);
     if (!u) return;
 
-    const isPro = u.unlockedExams === true || u.unlockedExams >= 3;
-    const invites = getInvitesCount(u.unlockedExams);
+    const isPro = u.unlockedExams === true || u.unlockedExams >= 900;
     const isBanned = u.banned === true;
     const scoresObj = u.topicScores || {};
     const completedTopics = Object.keys(scoresObj);
@@ -2394,7 +2266,6 @@ function ceoInspectUser(uid) {
             <div class="muted-sm mb-2">${u.email || ''}<br><code>${u.uid}</code></div>
             <div class="user-detail-grid">
                 <div class="u-stat-box"><small>Estado</small><strong>${isBanned ? 'BANEADO' : (isPro ? 'PRO' : 'GRATIS')}</strong></div>
-                <div class="u-stat-box"><small>Invitados</small><strong>${invites}</strong></div>
                 <div class="u-stat-box"><small>XP y Racha</small><strong>${u.xp || 0} XP · ${u.dailyStreak || 0}d</strong></div>
                 <div class="u-stat-box"><small>Vistas</small><strong>${(u.seenQuestions || []).length}</strong></div>
                 <div class="u-stat-box"><small>Media (${completedTopics.length}/20)</small><strong>${avgScore}</strong></div>
@@ -2509,9 +2380,6 @@ function switchTab(tab) {
     } else if (tab === 'simulacre') {
         openView('view-simulacre-hub', 'tab-simulacre');
         renderSimulacreHub();
-    } else if (tab === 'errors') {
-        openView('view-errors-hub', 'tab-errors');
-        renderErrorsHub();
     } else if (tab === 'ranking') {
         openView('view-ranking', 'tab-ranking');
         loadRanking();
@@ -2540,15 +2408,15 @@ function confirmExitQuiz() {
 Object.assign(window, {
     switchTab, filterTemariAmbit, returnAfterResults, startRecommendedTopic,
     scrollNewsCarousel, launchOfficialSimulacre, openCustomTestModal,
-    launchErrorsQuiz, launchSavedQuiz, startSurvival, startCommunityFailures,
+    launchErrorsQuiz, startSurvival, startCommunityFailures,
     startAmbit, startTopic, startLiveEvent, prevQuestion, nextQuestion,
     jumpToQuestion, toggleDoubtCurrent, clearCurrentAnswer, toggleSaveCurrentQuestion,
     confirmFinishSimulacre, confirmExitQuiz, handleAuthClick, forceSignOut,
-    openProModal, openLivesModal, showDailyStreakPopup, claimDailyChest, toggleSound,
-    shareDuelChallenge, openPublicProfile, copyReferralLink, redeemFriendCode,
-    loadRanking, reportCurrentQuestion, selectProfileAvatar, saveUserProfileData,
-    resetSeenQuestionsHistory, forceReloadQuestionBanks, ceoLoadBanksStatus,
-    ceoSearchAllQuestions, triggerUploadJson, triggerBulkUpload, handleBulkJsonUpload,
+    openProModal, openLivesModal, showDailyStreakPopup, toggleSound,
+    shareDuelChallenge, openPublicProfile, loadRanking, reportCurrentQuestion,
+    selectProfileAvatar, saveUserProfileData, resetSeenQuestionsHistory,
+    forceReloadQuestionBanks, ceoLoadBanksStatus, ceoSearchAllQuestions,
+    triggerUploadJson, triggerBulkUpload, handleBulkJsonUpload,
     handleJsonFileUpload, ceoDeleteBank, ceoDownloadBackup, openTopicManager,
     closeTopicManager, openEditQuestionModal, ceoEditReportedQuestion,
     filterTopicQuestions, deleteSingleQuestionFromTopic, openAddQuestionToCurrentTopic,
