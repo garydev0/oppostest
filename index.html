@@ -23,7 +23,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@latest/dist/twemoji.min.js" crossorigin="anonymous"></script>
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
     <!-- PANTALLA DE CÀRREGA -->
@@ -58,7 +58,7 @@
             <div id="reward-badge" class="reward-pill-top">ASSOLIMENT</div>
             <div id="reward-icon" class="reward-big-icon">🔥</div>
             <h2 id="reward-title" class="reward-title">Ratxa Diària!</h2>
-            <div id="reward-counter" class="reward-rolling-num hidden">+50 XP</div>
+            <div id="reward-counter" class="reward-rolling-num hidden">0 dies 🔥</div>
             <div id="reward-body" class="reward-body"></div>
             <div id="reward-actions" class="modal-actions mt-3">
                 <button id="reward-secondary-btn" class="btn-3d btn-gray hidden">Tancar</button>
@@ -128,11 +128,6 @@
                     <span class="nav-icon">⏱️</span>
                     <span class="nav-label">SIMULACRE</span>
                 </button>
-                <button id="tab-errors" class="duo-nav-item" onclick="switchTab('errors')">
-                    <span class="nav-icon">🧠</span>
-                    <span class="nav-label">REPÀS</span>
-                    <span id="sidebar-error-count" class="pill-count">0</span>
-                </button>
                 <button id="tab-ranking" class="duo-nav-item" onclick="switchTab('ranking')">
                     <span class="nav-icon">🏆</span>
                     <span class="nav-label">LLIGA</span>
@@ -149,7 +144,7 @@
 
             <div class="sidebar-footer">
                 <button id="btn-pro-sidebar" class="btn-3d btn-gold w-full mb-2" onclick="openProModal()">
-                    💎 FER-SE PRO
+                    💎 MOSSOS PRO
                 </button>
                 <button id="btn-auth-trigger" class="btn-3d btn-blue w-full" onclick="handleAuthClick()">
                     👤 ENTRAR
@@ -161,7 +156,7 @@
         <main class="duo-main">
             <!-- TOPBAR -->
             <header class="duo-topbar">
-                <div class="top-stat" onclick="showDailyStreakPopup()" style="cursor:pointer;" title="Ratxa diària">
+                <div class="top-stat" onclick="showDailyStreakPopup()" style="cursor:pointer;" title="Ratxa diària (1 test al dia)">
                     <span>🔥</span> <strong id="ui-daily-streak">0</strong>
                 </div>
                 <div class="top-stat" title="Experiència">
@@ -180,7 +175,7 @@
                 </div>
             </header>
 
-            <!-- VISTA 1: INICI -->
+            <!-- VISTA 1: INICI MINIMALISTA -->
             <section id="view-learn" class="content-view">
                 <div id="live-event-banner" class="live-event-card hidden">
                     <div>
@@ -191,7 +186,7 @@
                     <button class="btn-3d btn-white" onclick="startLiveEvent()">Entrar →</button>
                 </div>
 
-                <div class="duo-home-grid">
+                <div class="duo-home-grid duo-home-single">
                     <div class="duo-path-card">
                         <div class="path-card-top">
                             <span id="home-rank-pill" class="rank-chip">🔰 Aspirant</span>
@@ -211,50 +206,15 @@
                             </div>
 
                             <div class="path-info">
-                                <span class="path-label">SEGÜENT OBJECTIU</span>
+                                <span class="path-label">PRÒXIM TEMA</span>
                                 <h2 id="home-topic-title">Història de Catalunya I</h2>
-                                <span id="home-topic-sub" class="muted-sm">Nota: Pendent</span>
+                                <span id="home-topic-sub" class="muted-sm">Pendent</span>
                             </div>
                         </div>
 
                         <div class="row-btns mt-2">
                             <button class="btn-3d btn-blue" style="flex:1;" onclick="startRecommendedTopic()">▶ Entrenar</button>
                             <button class="btn-3d btn-gray" onclick="switchTab('temari')">📚 Temari</button>
-                        </div>
-                    </div>
-
-                    <div class="duo-missions-card">
-                        <div class="missions-head">
-                            <h3>🎯 Missions d'Avui</h3>
-                            <button id="btn-claim-chest" class="chest-btn" onclick="claimDailyChest()">
-                                🎁 <span id="chest-btn-text">Cofre</span>
-                            </button>
-                        </div>
-
-                        <div class="missions-list">
-                            <div class="mission-item">
-                                <div class="m-top">
-                                    <span>⚡ Respon 25 preguntes</span>
-                                    <strong id="m1-text">0/25</strong>
-                                </div>
-                                <div class="mq-mini-bar"><div id="m1-bar" class="mq-mini-fill"></div></div>
-                            </div>
-
-                            <div class="mission-item">
-                                <div class="m-top">
-                                    <span>🧠 Corregeix 3 errors</span>
-                                    <strong id="m2-text">0/3</strong>
-                                </div>
-                                <div class="mq-mini-bar"><div id="m2-bar" class="mq-mini-fill green-bar"></div></div>
-                            </div>
-
-                            <div class="mission-item">
-                                <div class="m-top">
-                                    <span>🏆 Fes 1 test amb nota ≥ 8</span>
-                                    <strong id="m3-text">0/1</strong>
-                                </div>
-                                <div class="mq-mini-bar"><div id="m3-bar" class="mq-mini-fill gold-bar"></div></div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -310,7 +270,7 @@
             <!-- VISTA 2: TEMARI -->
             <section id="view-temari" class="content-view hidden">
                 <div class="temari-filter-bar">
-                    <button id="flt-ALL" class="btn-3d btn-blue btn-sm" onclick="filterTemariAmbit('ALL')">Tots (20)</button>
+                    <button id="flt-ALL" class="btn-3d btn-blue btn-sm" onclick="filterTemariAmbit('ALL')">Tots</button>
                     <button id="flt-A" class="btn-3d btn-gray btn-sm" onclick="filterTemariAmbit('A')">Àmbit A</button>
                     <button id="flt-B" class="btn-3d btn-gray btn-sm" onclick="filterTemariAmbit('B')">Àmbit B</button>
                     <button id="flt-C" class="btn-3d btn-gray btn-sm" onclick="filterTemariAmbit('C')">Àmbit C</button>
@@ -318,7 +278,7 @@
 
                 <div id="temari-block-A">
                     <div class="unit-banner unit-a">
-                        <h2>Àmbit A · Entorn</h2>
+                        <h2>Àmbit A</h2>
                         <button class="btn-3d btn-white btn-sm" onclick="startAmbit('A')">🔀 Bloc A</button>
                     </div>
                     <div id="nodes-A" class="topics-clean-grid"></div>
@@ -326,7 +286,7 @@
 
                 <div id="temari-block-B">
                     <div class="unit-banner unit-b">
-                        <h2>Àmbit B · Institucional</h2>
+                        <h2>Àmbit B</h2>
                         <button class="btn-3d btn-white btn-sm" onclick="startAmbit('B')">🔀 Bloc B</button>
                     </div>
                     <div id="nodes-B" class="topics-clean-grid"></div>
@@ -334,7 +294,7 @@
 
                 <div id="temari-block-C">
                     <div class="unit-banner unit-c">
-                        <h2>Àmbit C · Seguretat i Policia</h2>
+                        <h2>Àmbit C</h2>
                         <button class="btn-3d btn-white btn-sm" onclick="startAmbit('C')">🔀 Bloc C</button>
                     </div>
                     <div id="nodes-C" class="topics-clean-grid"></div>
@@ -365,36 +325,13 @@
                 </div>
             </section>
 
-            <!-- VISTA 4: REPÀS (Amb Doble Verificació 2 encerts) -->
-            <section id="view-errors-hub" class="content-view hidden">
-                <div class="profile-grid">
-                    <div class="card-clean center-card">
-                        <div class="hub-big-emoji">🧠</div>
-                        <h2 id="errors-hub-title">0 Errors</h2>
-                        <div class="mt-2 mb-3">
-                            <span class="tag-pill">❤️ +1 vida · 2 encerts per netejar</span>
-                        </div>
-                        <button id="btn-start-errors-now" class="btn-3d btn-blue w-full" onclick="launchErrorsQuiz()">Repassar</button>
-                    </div>
-
-                    <div class="card-clean center-card">
-                        <div class="hub-big-emoji">⭐</div>
-                        <h2 id="saved-hub-title">0 Guardades</h2>
-                        <div class="mt-2 mb-3">
-                            <span class="tag-pill">Preguntes marcades</span>
-                        </div>
-                        <button id="btn-start-saved-now" class="btn-3d btn-gold w-full" onclick="launchSavedQuiz()">Repassar</button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- VISTA 5: LLIGA SETMANAL (Amb Perfils Públics clicables) -->
+            <!-- VISTA 5: LLIGA SETMANAL -->
             <section id="view-ranking" class="content-view hidden">
                 <div class="league-header-card">
                     <div class="league-badge-box">
                         <span id="league-div-icon" class="league-icon">🔰</span>
                         <div>
-                            <span class="unit-tag">LLIGA SETMANAL · TOCA UN PERFIL PER INSPECCIONAR</span>
+                            <span class="unit-tag">LLIGA SETMANAL</span>
                             <h2 id="league-div-name">Divisió Aspirant</h2>
                         </div>
                     </div>
@@ -404,24 +341,8 @@
                     </div>
                 </div>
 
-                <div class="card-clean mb-3">
+                <div class="card-clean">
                     <div id="ranking-list" class="ranking-list"></div>
-                </div>
-
-                <div class="referral-card">
-                    <div>
-                        <span class="unit-tag">💎 PRO GRATIS (VIDES INFINITES)</span>
-                        <h3>Convida 3 amics</h3>
-                        <div class="ref-box mt-2">
-                            <input type="text" id="my-ref-code" class="duo-input" readonly value="Inicia sessió">
-                            <button class="btn-3d btn-gold" onclick="copyReferralLink()">📋 Copiar</button>
-                        </div>
-                    </div>
-                    <div class="ref-redeem">
-                        <strong>Codi d'amic</strong>
-                        <input type="text" id="friend-code-input" class="duo-input" placeholder="Enganxa el codi">
-                        <button class="btn-3d btn-blue w-full" onclick="redeemFriendCode()">Validar</button>
-                    </div>
                 </div>
             </section>
 
@@ -496,7 +417,7 @@
                 <!-- VITRINA DE 8 MEDALLES / ASSOLIMENTS -->
                 <div class="card-clean mt-3">
                     <div class="card-head">
-                        <h3>🏅 Medalles i Assoliments</h3>
+                        <h3>🏅 Medalles</h3>
                         <span id="prof-medals-count" class="tag-pill">0 / 8</span>
                     </div>
                     <div id="profile-medals-grid" class="medals-grid"></div>
@@ -616,7 +537,7 @@
                 </div>
             </section>
 
-            <!-- VISTA 9: RESULTATS (Amb Velocímetre i Botó Reptar Amic) -->
+            <!-- VISTA 9: RESULTATS -->
             <section id="view-results" class="content-view hidden">
                 <div class="results-box">
                     <h2 id="res-mode-title" class="mb-2">Resultat</h2>
@@ -625,7 +546,6 @@
                         <small>NOTA</small>
                     </div>
 
-                    <!-- Banner de resultat si estaves jugant un Repte d'un amic -->
                     <div id="duel-outcome-banner" class="zone-divider zone-up mb-2 hidden"></div>
 
                     <div class="res-pills res-pills-4">
@@ -646,6 +566,6 @@
         </main>
     </div>
 
-    <script type="module" src="app.js?v=3"></script>
+    <script type="module" src="app.js?v=4"></script>
 </body>
 </html>
